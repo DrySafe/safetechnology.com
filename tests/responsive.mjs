@@ -20,11 +20,14 @@ try {
     assert.ok(copy.y>=0&&copy.y+copy.height<viewport.height,'Journey copy is not clipped');
    }
    if(phase==='hands'){
-    const img=page.locator('.human-connection img');
+    const img=page.locator('.hands-camera');
+    const initialScale=await img.evaluate(el=>getComputedStyle(el).scale);
+    assert.notEqual(initialScale,'none');
+    await page.waitForFunction(scale=>getComputedStyle(document.querySelector('.hands-camera')).scale!==scale,initialScale);
     const before=await img.evaluate(el=>getComputedStyle(el).transform);
     await page.screenshot({path:`test-results/responsive-${viewport.width}-journey.png`});
     await page.evaluate(y=>scrollTo(0,y),start+.96*2200);
-    await page.waitForFunction(t=>getComputedStyle(document.querySelector('.human-connection img')).transform!==t,before);
+    await page.waitForFunction(t=>getComputedStyle(document.querySelector('.hands-camera')).transform!==t,before);
    }
   }
   // A finger swipe starting on the WebGL scene must scroll the document.

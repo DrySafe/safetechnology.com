@@ -2,7 +2,9 @@ import { useMemo, useRef, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 
-const SIGNALS=28, VERTICES=6;
+export const SIGNALS=28;
+const VERTICES=6;
+const PULSE_SECONDS=.22;
 // Camera-facing ribbons follow the projected edge, rather than round point sprites.
 const vertex=`uniform float uTime;attribute vec3 aEnd;attribute float aT;attribute float aHue;attribute vec2 aCorner;
 varying vec2 vCorner;varying vec3 vColor;varying float vAlong;
@@ -21,7 +23,7 @@ float lateral=1.-smoothstep(.45,1.,abs(vCorner.y));
 float alpha=axial*lateral;if(alpha<.001)discard;
 gl_FragColor=vec4(mix(vColor,vec3(1.,1.,.92),axial*.65),alpha);}`;
 
-export default function NeuralSignals({nodes,edges,reduced,container}:{nodes:THREE.Vector3[];edges:number[];reduced:boolean;container:RefObject<HTMLDivElement|null>}){
+export default function NeuralSignals({nodes,edges,reduced,container,impacts}:{impacts:THREE.Vector4[];nodes:THREE.Vector3[];edges:number[];reduced:boolean;container:RefObject<HTMLDivElement|null>}){
   const ticks=useRef(0);
   const state=useMemo(()=>{
     const adjacent=nodes.map(()=>[] as number[]);
@@ -35,15 +37,26 @@ export default function NeuralSignals({nodes,edges,reduced,container}:{nodes:THR
   },[nodes,edges]);
   useFrame(({clock},delta)=>{
     if(container.current)container.current.dataset.signals=String(reduced?0:SIGNALS);
-    if(reduced)return;
+    if(reduced){
+      for(const impact of impacts)impact.w=1;
+      if(container.current)container.current.dataset.pulses='0';
+      return;
+    }
+    let active=0;
     state.uniforms.uTime.value=clock.elapsedTime;
     state.routes.forEach((route,i)=>{
+      // Each beam owns one pulse. Its lifetime is shorter than the fastest hop.
+      const impact=impacts[i];
+      impact.w=Math.min(1,impact.w+delta/PULSE_SECONDS);
       route.t+=Math.min(delta,.05)/route.duration;
       if(route.t>=1){const previous=route.from;route.from=route.to;
+        const hit=nodes[route.from];
+        if(state.adjacent[route.from].length>1)impact.set(hit.x,hit.y,hit.z,0);
         const choices=state.adjacent[route.from].filter(n=>n!==previous);
         route.to=choices.length?choices[Math.floor(Math.random()*choices.length)]:previous;
         route.t-=1;route.duration=.34+Math.random()*.48;
       }
+      if(impact.w<1)active++;
       const from=nodes[route.from],to=nodes[route.to];
       for(let j=0;j<VERTICES;j++){const index=i*VERTICES+j;
         state.geometry.attributes.position.setXYZ(index,from.x,from.y,from.z);
@@ -52,6 +65,7 @@ export default function NeuralSignals({nodes,edges,reduced,container}:{nodes:THR
         state.geometry.attributes.aHue.setX(index,i%4===0?1:0);
       }
     });
+    if(container.current)container.current.dataset.pulses=String(active);
     for(const attribute of Object.values(state.geometry.attributes))attribute.needsUpdate=true;
     if(container.current)container.current.dataset.signalTick=String(++ticks.current);
   });

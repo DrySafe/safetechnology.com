@@ -1,7 +1,7 @@
 import { useMemo, useRef, type RefObject } from 'react';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
-import NeuralSignals from './NeuralSignals';
+import NeuralSignals, { SIGNALS } from './NeuralSignals';
 import { createNeuralNetwork } from './neuralGeometry';
 
 export const qualities=[
@@ -13,6 +13,22 @@ export type AnnotationRefs={paths:RefObject<(SVGPathElement|null)[]>;labels:RefO
 const common=`
 uniform float uTime; uniform vec3 uHover; uniform float uHoverStrength;
 vec3 deform(vec3 p){return p+vec3(sin(p.y*4.0+uTime*.7),cos(p.x*3.0+uTime*.8),sin(p.x*2.0+uTime*.6))*.04;}
+uniform vec4 uImpacts[${SIGNALS}];
+// Use rest coordinates so each pulse moves with its junction as the brain deforms.
+float pulse(vec3 point){
+ float intensity=0.;
+ for(int i=0;i<${SIGNALS};i++){
+   vec4 hit=uImpacts[i];
+   if(hit.w>=1.)continue;
+   vec3 offset=point-hit.xyz;
+   float radius2=dot(offset,offset)/(.24*.24);
+   if(radius2>=1.)continue;
+   float radius=sqrt(radius2);
+   float remaining=1.-smoothstep(.10+.55*radius,.38+.62*radius,hit.w);
+   intensity=max(intensity,remaining*(1.-smoothstep(.42,1.,radius)));
+ }
+ return intensity;
+}
 float activation(vec3 p){
  float a=pow(.5+.5*sin(uTime*2.2+p.x*3.4+p.y*1.7),4.0);
  float b=pow(.5+.5*sin(uTime*1.7-p.y*5.0+p.z*3.0+2.0),5.0);
@@ -28,8 +44,9 @@ vec3 palette(vec3 p){
 const nodeVertex=common+`
 attribute float aSeed; varying vec3 vColor; varying float vEnergy;
 void main(){vec3 p=deform(position);float hover=exp(-dot(p-uHover,p-uHover)*4.)*uHoverStrength;
- vEnergy=.10+pow(activation(p),2.)*.85+hover*3.0;
- vColor=mix(palette(p),vec3(1.,.98,.65),min(1.,hover));
+ float flash=pulse(position);
+ vEnergy=flash*1.65+.10+pow(activation(p),2.)*.85+hover*3.0;
+ vColor=mix(palette(p),vec3(1.,.98,.65),min(1.,hover+flash));
  vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;
  gl_PointSize=clamp((13.+vEnergy*21.+aSeed*4.)*3.8/max(.4,-mv.z),3.,95.);
 }`;
@@ -38,13 +55,14 @@ void main(){vec2 p=gl_PointCoord-.5;float r=length(p);float core=exp(-r*r*220.);
 float halo=exp(-r*r*18.)*.24;float ring=exp(-pow((r-.13)*65.,2.))*.22;
 float star=(exp(-abs(p.x)*110.-abs(p.y)*12.)+exp(-abs(p.y)*110.-abs(p.x)*12.))*.16*vEnergy;
 float alpha=(core+halo+ring+star)*min(1.7,vEnergy+.3);if(alpha<.01)discard;gl_FragColor=vec4(vColor,alpha);}`;
-const lineVertex=common+`attribute float aTravel;attribute float aSeed;varying float vTravel;varying float vSeed;varying vec3 vPosition;
-void main(){vPosition=deform(position);vTravel=aTravel;vSeed=aSeed;gl_Position=projectionMatrix*modelViewMatrix*vec4(vPosition,1.);}`;
-const lineFragment=common+`varying float vTravel;varying float vSeed;varying vec3 vPosition;
+const lineVertex=common+`attribute float aTravel;attribute float aSeed;varying float vTravel;varying float vSeed;varying vec3 vPosition;varying vec3 vRest;
+void main(){vRest=position;vPosition=deform(position);vTravel=aTravel;vSeed=aSeed;gl_Position=projectionMatrix*modelViewMatrix*vec4(vPosition,1.);}`;
+const lineFragment=common+`varying float vTravel;varying float vSeed;varying vec3 vPosition;varying vec3 vRest;
 void main(){float signal=exp(-pow((vTravel-fract(uTime*1.1+vSeed))*17.,2.));
 float hover=exp(-dot(vPosition-uHover,vPosition-uHover)*4.)*uHoverStrength;
-float energy=.045+pow(activation(vPosition),2.)*.22+signal*.22+hover*1.25;
-gl_FragColor=vec4(mix(palette(vPosition),vec3(1.,1.,.7),signal*.6),energy);}`;
+float flash=pulse(vRest);
+float energy=flash*.95+.045+pow(activation(vPosition),2.)*.22+signal*.22+hover*1.25;
+gl_FragColor=vec4(mix(palette(vPosition),vec3(1.,1.,.7),min(1.,signal*.6+flash)),energy);}`;
 const particleVertex=`attribute float aLife;varying float vLife;void main(){vLife=aLife;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp((18.+aLife*35.)*3./max(.5,-mv.z),1.,60.);}`;
 const particleFragment=`varying float vLife;void main(){vec2 p=gl_PointCoord-.5;float r=length(p);float core=exp(-r*r*180.);float trail=exp(-abs(p.x)*65.-abs(p.y)*9.);float halo=exp(-r*r*16.)*.22;float alpha=(core+trail*.7+halo)*smoothstep(0.,.3,vLife);if(alpha<.01)discard;gl_FragColor=vec4(1.,.70+.27*vLife,.22+.55*vLife,alpha);}`;
 const COUNT=240;
@@ -54,7 +72,7 @@ export default function NeuralBrain({progress,reduced,annotations,container}:{pr
   const network=useMemo(createNeuralNetwork,[]);
   const hover=useRef(new THREE.Vector3(100,100,100));const hovering=useRef(false);const strength=useRef(0);const cursor=useRef(0);const emission=useRef(0);
   const scratch=useMemo(()=>new THREE.Vector3(),[]);
-  const uniforms=useMemo(()=>({uTime:{value:0},uHover:{value:new THREE.Vector3(100,100,100)},uHoverStrength:{value:0}}),[]);
+  const uniforms=useMemo(()=>({uTime:{value:0},uImpacts:{value:Array.from({length:SIGNALS},()=>new THREE.Vector4(0,0,0,1))},uHover:{value:new THREE.Vector3(100,100,100)},uHoverStrength:{value:0}}),[]);
   const pool=useMemo(()=>{
     const positions=new Float32Array(COUNT*3),velocities=new Float32Array(COUNT*3),life=new Float32Array(COUNT);
     const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(positions,3).setUsage(THREE.DynamicDrawUsage));geometry.setAttribute('aLife',new THREE.BufferAttribute(life,1).setUsage(THREE.DynamicDrawUsage));
@@ -94,7 +112,7 @@ export default function NeuralBrain({progress,reduced,annotations,container}:{pr
     });
   });
   return <group ref={root}>
-    <NeuralSignals nodes={network.nodes} edges={network.edges} reduced={reduced} container={container}/>
+    <NeuralSignals impacts={uniforms.uImpacts.value} nodes={network.nodes} edges={network.edges} reduced={reduced} container={container}/>
     <lineSegments geometry={network.lineGeometry}><shaderMaterial uniforms={uniforms} vertexShader={lineVertex} fragmentShader={lineFragment} transparent depthWrite={false} blending={THREE.AdditiveBlending}/></lineSegments>
     <points geometry={network.nodeGeometry}><shaderMaterial uniforms={uniforms} vertexShader={nodeVertex} fragmentShader={nodeFragment} transparent depthWrite={false} blending={THREE.AdditiveBlending}/></points>
     <points geometry={pool.geometry} frustumCulled={false}><shaderMaterial vertexShader={particleVertex} fragmentShader={particleFragment} transparent depthWrite={false} blending={THREE.AdditiveBlending}/></points>

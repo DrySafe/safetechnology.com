@@ -18,13 +18,13 @@ O servidor de desenvolvimento usa a porta 3000. O preview de produção usa a po
 ## Estrutura
 
 - `src/App.tsx`: conteúdo, seções, navegação e timelines de scroll.
-- `public/images/human-ai-connection.webp`: arte original gerada para a terceira etapa, inspirada na conexão humano–IA, com parallax controlado pela rolagem. Não é um modelo 3D das mãos nem reprodução da foto de referência.
+- `public/images/human-ai-connection.webp`: arte original gerada para a terceira etapa, inspirada na conexão humano–IA, com parallax na rolagem, movimento contínuo de câmera e luz pulsante entre os dedos. Não é um modelo 3D das mãos nem reprodução da foto de referência.
 - `src/components/Network.tsx` cria uma rede de anéis triangulados para a transição até o processador.
 - `src/components/Scene.tsx`: composição 3D e travessia pelo interior da rede ao rolar a seção 03.
 - `src/components/NeuralBrain.tsx`: shaders de impulsos simultâneos, brilho localizado por hover/toque, pool limitado a 240 partículas e legendas ancoradas em 3D.
 - `src/components/Processor.tsx`: encapsulamento arredondado, metal escovado procedural, contatos dourados e iluminação dedicada. Contatos, trilhas e blocos de silício compartilham uma geometria instanciada.
 - `src/components/neuralGeometry.ts`: 540 neurônios procedurais, hemisférios, cerebelo, tronco e conexões por proximidade. Sem modelos ou texturas externos.
-- `src/components/NeuralSignals.tsx`: 28 feixes luminosos alongados percorrem as conexões e escolhem um vizinho aleatório a cada chegada. Centro 100% opaco, com transparência gradual até zero nas pontas. Movimento reduzido desativa esses deslocamentos.
+- `src/components/NeuralSignals.tsx`: 28 feixes luminosos alongados percorrem as conexões e escolhem um vizinho aleatório a cada chegada. Centro 100% opaco, com transparência gradual até zero nas pontas. A chegada a uma junção ilumina os nós e as conexões ao redor. O pulso se apaga do centro para fora em até 220 ms. Movimento reduzido desativa os feixes e os pulsos.
 - `src/components/NeuralFallback.tsx`: representação SVG quando WebGL não está disponível.
 - `src/components/Interactions.tsx`: preloader, magnetismo, spotlight e cursor.
 - `src/components/Briefing.tsx`: modal acessível com briefing baixável.
