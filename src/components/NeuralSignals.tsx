@@ -9,7 +9,7 @@ varying vec2 vCorner;varying vec3 vColor;varying float vAlong;
 vec3 deform(vec3 p){return p+vec3(sin(p.y*4.+uTime*.7),cos(p.x*3.+uTime*.8),sin(p.x*2.+uTime*.6))*.04;}
 void main(){vec4 start=modelViewMatrix*vec4(deform(position),1.);vec4 end=modelViewMatrix*vec4(deform(aEnd),1.);
 vec3 edge=end.xyz-start.xyz;float edgeLength=max(length(edge),.0001);
-float halfLength=min(.07,edgeLength*.23);float offset=aCorner.x*halfLength/edgeLength;
+float halfLength=min(.18,edgeLength*.51);float offset=aCorner.x*halfLength/edgeLength;
 vAlong=aT+offset;vec4 center=mix(start,end,vAlong);
 vec2 direction=edge.xy/max(length(edge.xy),.0001);vec2 side=vec2(-direction.y,direction.x);
 center.xy+=side*aCorner.y*.008;gl_Position=projectionMatrix*center;
@@ -26,7 +26,7 @@ export default function NeuralSignals({nodes,edges,reduced,container}:{nodes:THR
   const state=useMemo(()=>{
     const adjacent=nodes.map(()=>[] as number[]);
     for(let i=0;i<edges.length;i+=2){adjacent[edges[i]].push(edges[i+1]);adjacent[edges[i+1]].push(edges[i])}
-    const routes=Array.from({length:SIGNALS},(_,i)=>{const from=edges[Math.floor(Math.random()*(edges.length/2))*2];return {from,to:adjacent[from][Math.floor(Math.random()*adjacent[from].length)],t:i/SIGNALS,duration:.8+Math.random()*1.1}});
+    const routes=Array.from({length:SIGNALS},(_,i)=>{const from=edges[Math.floor(Math.random()*(edges.length/2))*2];return {from,to:adjacent[from][Math.floor(Math.random()*adjacent[from].length)],t:i/SIGNALS,duration:.34+Math.random()*.48}});
     const geometry=new THREE.BufferGeometry();
     for(const [name,size] of [['position',3],['aEnd',3],['aT',1],['aHue',1],['aCorner',2]] as const)geometry.setAttribute(name,new THREE.BufferAttribute(new Float32Array(SIGNALS*VERTICES*size),size).setUsage(THREE.DynamicDrawUsage));
     const corners=[[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]];
@@ -42,7 +42,7 @@ export default function NeuralSignals({nodes,edges,reduced,container}:{nodes:THR
       if(route.t>=1){const previous=route.from;route.from=route.to;
         const choices=state.adjacent[route.from].filter(n=>n!==previous);
         route.to=choices.length?choices[Math.floor(Math.random()*choices.length)]:previous;
-        route.t-=1;route.duration=.8+Math.random()*1.1;
+        route.t-=1;route.duration=.34+Math.random()*.48;
       }
       const from=nodes[route.from],to=nodes[route.to];
       for(let j=0;j<VERTICES;j++){const index=i*VERTICES+j;

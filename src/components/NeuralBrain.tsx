@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import NeuralSignals from './NeuralSignals';
 import { createNeuralNetwork } from './neuralGeometry';
 
-export const FOCUS=new THREE.Vector3(0,.15,0);
 export const qualities=[
   {title:'Empatia + precisão',detail:'Sensibilidade humana. Inteligência aplicada.',anchor:[1,.65,.4],end:[63,20]},
   {title:'Criatividade ampliada',detail:'Ideias humanas. Novas possibilidades.',anchor:[-.85,.85,.4],end:[17,18]},

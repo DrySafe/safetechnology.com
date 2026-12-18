@@ -10,16 +10,22 @@ try {
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto('http://127.0.0.1:3000');await page.waitForTimeout(2600);
   const start=await page.locator('.journey-scroll').evaluate(el=>el.getBoundingClientRect().top+scrollY);
-  for(const [fraction,phase] of [[.02,'network'],[.18,'approach'],[.30,'flight'],[.5,'processor'],[.86,'neural']]) {
-   await page.evaluate(y=>scrollTo(0,y),start+fraction*2200);await page.waitForTimeout(650);
+  for(const [fraction,phase] of [[.02,'network'],[.18,'approach'],[.30,'flight'],[.5,'processor'],[.86,'hands']]) {
+   await page.evaluate(y=>scrollTo(0,y),start+fraction*2200);await page.waitForFunction(expected=>document.querySelector('.journey .scene-container')?.dataset.phase===expected,phase);await page.waitForTimeout(350);
    assert.equal(await page.locator('.journey .scene-container').getAttribute('data-phase'),phase,`${viewport.width}: scroll advances the 3D zoom`);
    const bounds=await page.locator('.journey').boundingBox();
    assert.ok(Math.abs(bounds.y)<2&&bounds.height<=viewport.height+1,'Journey stays within the mobile viewport');
-   if(phase==='processor'||phase==='neural') {
+   if(phase==='processor'||phase==='hands') {
     const copy=await page.locator('.journey-copy').boundingBox();
     assert.ok(copy.y>=0&&copy.y+copy.height<viewport.height,'Journey copy is not clipped');
    }
-   if(phase==='neural')await page.screenshot({path:`test-results/responsive-${viewport.width}-journey.png`});
+   if(phase==='hands'){
+    const img=page.locator('.human-connection img');
+    const before=await img.evaluate(el=>getComputedStyle(el).transform);
+    await page.screenshot({path:`test-results/responsive-${viewport.width}-journey.png`});
+    await page.evaluate(y=>scrollTo(0,y),start+.96*2200);
+    await page.waitForFunction(t=>getComputedStyle(document.querySelector('.human-connection img')).transform!==t,before);
+   }
   }
   // A finger swipe starting on the WebGL scene must scroll the document.
   await page.evaluate(y=>scrollTo(0,y),start+300);await page.waitForTimeout(300);
