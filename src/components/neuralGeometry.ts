@@ -1,3 +1,4 @@
+import { createSynapses } from './synapses';
 import * as THREE from 'three';
 
 export function createNeuralNetwork(){
@@ -20,8 +21,11 @@ export function createNeuralNetwork(){
     nearest.forEach(({j})=>{const key=i<j?`${i}-${j}`:`${j}-${i}`;if(!used.has(key)){used.add(key);edges.push(i,j)}});
   });
   const nodeGeometry=new THREE.BufferGeometry();nodeGeometry.setAttribute('position',new THREE.Float32BufferAttribute(nodes.flatMap(p=>p.toArray()),3));nodeGeometry.setAttribute('aSeed',new THREE.Float32BufferAttribute(nodes.map(()=>random()),1));
-  const lineGeometry=new THREE.BufferGeometry(),positions:number[]=[],phases:number[]=[],seeds:number[]=[];
-  for(let i=0;i<edges.length;i+=2){positions.push(...nodes[edges[i]].toArray(),...nodes[edges[i+1]].toArray());phases.push(0,1);const s=random();seeds.push(s,s)}
-  lineGeometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));lineGeometry.setAttribute('aTravel',new THREE.Float32BufferAttribute(phases,1));lineGeometry.setAttribute('aSeed',new THREE.Float32BufferAttribute(seeds,1));
-  return {nodes,edges,nodeGeometry,lineGeometry};
+  const lineGeometry=new THREE.BufferGeometry();
+  lineGeometry.setAttribute('position',new THREE.Float32BufferAttribute(edges.flatMap(i=>nodes[i].toArray()),3));
+  lineGeometry.setAttribute('aTravel',new THREE.Float32BufferAttribute(edges.map((_,i)=>i%2),1));
+  const waves=createSynapses(nodes,edges);
+  nodeGeometry.setAttribute('aArrival',waves.arrivals);
+  lineGeometry.setAttribute('aPath',waves.paths);
+  return {nodes,edges,nodeGeometry,lineGeometry,emit: waves.emit};
 }

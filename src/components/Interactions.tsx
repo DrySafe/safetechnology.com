@@ -21,11 +21,3 @@ export function Cursor() {
   },[]);
   return <div ref={ref} className="cursor" aria-hidden="true"><span/></div>;
 }
-export function Preloader() {
-  const [value,setValue]=useState(0);
-  const [gone,setGone]=useState(false);
-  const reduced=useReducedMotion();
-  useEffect(()=>{const start=performance.now();let frame:number;const tick=(now:number)=>{const v=Math.min(100,Math.round((now-start)/(reduced?1:11)));setValue(v);if(v<100)frame=requestAnimationFrame(tick);};frame=requestAnimationFrame(tick);const timer=setTimeout(()=>setGone(true),reduced?50:1800);return()=>{cancelAnimationFrame(frame);clearTimeout(timer);};},[reduced]);
-  if(gone)return null;
-  return <motion.div className="preloader" aria-hidden="true" animate={value===100?{clipPath:'inset(0 0 100% 0)'}:{clipPath:'inset(0 0 0% 0)'}} transition={{duration:reduced?0:.65,delay:.15,ease:[.76,0,.24,1]}}><div className="brand">safe<span>®</span></div><div className="load-count">{value.toString().padStart(3,'0')}<small>%</small></div><span className="eyebrow">INICIALIZANDO POSSIBILIDADES</span><div className="load-line" style={{width:`${value}%`}}/></motion.div>;
-}

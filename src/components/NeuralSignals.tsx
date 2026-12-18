@@ -2,9 +2,11 @@ import { useMemo, useRef, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 
-export const SIGNALS=28;
+import { WAVE_SECONDS } from "./synapses";
+
+const SIGNALS=28;
 const VERTICES=6;
-const PULSE_SECONDS=.22;
+const hopDuration=()=>.86+Math.random()*.62;
 // Camera-facing ribbons follow the projected edge, rather than round point sprites.
 const vertex=`uniform float uTime;attribute vec3 aEnd;attribute float aT;attribute float aHue;attribute vec2 aCorner;
 varying vec2 vCorner;varying vec3 vColor;varying float vAlong;
@@ -21,14 +23,14 @@ void main(){if(vAlong<0.||vAlong>1.)discard;
 float axial=1.-smoothstep(.06,1.,abs(vCorner.x));
 float lateral=1.-smoothstep(.45,1.,abs(vCorner.y));
 float alpha=axial*lateral;if(alpha<.001)discard;
-gl_FragColor=vec4(mix(vColor,vec3(1.,1.,.92),axial*.65),alpha);}`;
+gl_FragColor=vec4(mix(vColor,vec3(1.,1.,.92),axial*.32),alpha*.55);}`;
 
-export default function NeuralSignals({nodes,edges,reduced,container,impacts}:{impacts:THREE.Vector4[];nodes:THREE.Vector3[];edges:number[];reduced:boolean;container:RefObject<HTMLDivElement|null>}){
+export default function NeuralSignals({nodes,edges,reduced,container,emit}:{emit:(source:number,time:number)=>void;nodes:THREE.Vector3[];edges:number[];reduced:boolean;container:RefObject<HTMLDivElement|null>}){
   const ticks=useRef(0);
   const state=useMemo(()=>{
     const adjacent=nodes.map(()=>[] as number[]);
     for(let i=0;i<edges.length;i+=2){adjacent[edges[i]].push(edges[i+1]);adjacent[edges[i+1]].push(edges[i])}
-    const routes=Array.from({length:SIGNALS},(_,i)=>{const from=edges[Math.floor(Math.random()*(edges.length/2))*2];return {from,to:adjacent[from][Math.floor(Math.random()*adjacent[from].length)],t:i/SIGNALS,duration:.34+Math.random()*.48}});
+    const routes=Array.from({length:SIGNALS},(_,i)=>{const from=edges[Math.floor(Math.random()*(edges.length/2))*2];return {from,to:adjacent[from][Math.floor(Math.random()*adjacent[from].length)],t:i/SIGNALS,duration:hopDuration(),lastHit:-10}});
     const geometry=new THREE.BufferGeometry();
     for(const [name,size] of [['position',3],['aEnd',3],['aT',1],['aHue',1],['aCorner',2]] as const)geometry.setAttribute(name,new THREE.BufferAttribute(new Float32Array(SIGNALS*VERTICES*size),size).setUsage(THREE.DynamicDrawUsage));
     const corners=[[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]];
@@ -38,25 +40,23 @@ export default function NeuralSignals({nodes,edges,reduced,container,impacts}:{i
   useFrame(({clock},delta)=>{
     if(container.current)container.current.dataset.signals=String(reduced?0:SIGNALS);
     if(reduced){
-      for(const impact of impacts)impact.w=1;
       if(container.current)container.current.dataset.pulses='0';
       return;
     }
     let active=0;
     state.uniforms.uTime.value=clock.elapsedTime;
     state.routes.forEach((route,i)=>{
-      // Each beam owns one pulse. Its lifetime is shorter than the fastest hop.
-      const impact=impacts[i];
-      impact.w=Math.min(1,impact.w+delta/PULSE_SECONDS);
       route.t+=Math.min(delta,.05)/route.duration;
       if(route.t>=1){const previous=route.from;route.from=route.to;
-        const hit=nodes[route.from];
-        if(state.adjacent[route.from].length>1)impact.set(hit.x,hit.y,hit.z,0);
+        if(state.adjacent[route.from].length>1){
+          route.lastHit=clock.elapsedTime;
+          emit(route.from,route.lastHit);
+        }
         const choices=state.adjacent[route.from].filter(n=>n!==previous);
         route.to=choices.length?choices[Math.floor(Math.random()*choices.length)]:previous;
-        route.t-=1;route.duration=.34+Math.random()*.48;
+        route.t-=1;route.duration=hopDuration();
       }
-      if(impact.w<1)active++;
+      if(clock.elapsedTime-route.lastHit<WAVE_SECONDS)active++;
       const from=nodes[route.from],to=nodes[route.to];
       for(let j=0;j<VERTICES;j++){const index=i*VERTICES+j;
         state.geometry.attributes.position.setXYZ(index,from.x,from.y,from.z);

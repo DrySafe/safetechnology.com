@@ -47,7 +47,7 @@ await page.mouse.move(20,100);
 await page.waitForFunction(()=>document.querySelector('.hero .scene-container').dataset.neuralHover==='idle');
 await page.waitForFunction(()=>Number(document.querySelector('.hero .scene-container').dataset.particles)===0);
 await page.screenshot({path:'test-results/desktop.png'});
-await page.getByRole('button',{name:'Criar briefing',exact:true}).click();
+await page.locator('.corner-link').click();
 await page.getByLabel('Seu nome',{exact:true}).fill('Teste Safe');
 await page.getByLabel('E-mail profissional').fill('teste@example.com');
 await page.getByLabel('Qual desafio vamos resolver?').fill('Organizar o atendimento da minha empresa.');
@@ -55,6 +55,13 @@ const download=page.waitForEvent('download');
 await page.getByRole('button',{name:'Baixar meu briefing'}).click();
 assert.equal((await download).suggestedFilename(),'briefing-safe-technology.txt');
 await page.getByRole('heading',{name:'Briefing pronto.'}).waitFor();
+for (const selector of ['.header-cta a','.footer-call','dialog .success a']) {
+  const link=page.locator(selector);
+  const target=new URL(await link.getAttribute('href'));
+  assert.equal(target.origin+target.pathname,'https://wa.me/5579999871940');
+  assert.equal(target.searchParams.get('text'),'Olá, Safe Technology! Gostaria de conversar sobre um projeto para minha empresa.');
+  assert.equal(await link.getAttribute('rel'),'noreferrer');
+}
 await page.getByRole('button',{name:'Fechar',exact:true}).click();
 assert.equal(await page.locator('dialog').count(),0);
 await page.evaluate(()=>document.querySelector('#solucoes').scrollIntoView());
@@ -97,7 +104,7 @@ assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth>inne
 await mobile.getByRole('button',{name:'Abrir menu'}).click();
 await mobile.getByRole('navigation').getByRole('link',{name:'Soluções',exact:true}).click();
 assert.equal(await mobile.getByRole('button',{name:'Abrir menu'}).getAttribute('aria-expanded'),'false');
-await mobile.getByRole('button',{name:'Criar briefing',exact:true}).click();
+await mobile.locator('.corner-link').click();
 await mobile.keyboard.press('Escape');
 assert.equal(await mobile.locator('dialog').count(),0);
 assert.deepEqual(unexpectedRequests,[]);
